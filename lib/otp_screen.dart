@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'home_screen.dart';
-import 'notification_permission_screen.dart';
+import 'store_selection_screen.dart';
 
 class OTPScreen extends StatefulWidget {
   final String phoneNumber;
