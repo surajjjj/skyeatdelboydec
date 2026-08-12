@@ -1,31 +1,65 @@
+// lib/main.dart
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tryeatdelivery/pan_scanner/pan_scanner_screen.dart';
+import 'package:tryeatdelivery/pan_verify_details_screen.dart';
+import 'package:tryeatdelivery/selfie/screens/selfie_camera_screen.dart';
+import 'package:tryeatdelivery/store_selection_screen.dart';
 import 'auth_service.dart';
+import 'language_selection_screen.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
+import 'modelightanddark/theme_config.dart';
+import 'modelightanddark/theme_manager.dart';
+
+// Define constants for SharedPreferences keys to avoid inconsistencies
+class PrefKeys {
+  static const String selectedLanguage = 'selected_language';
+  static const String translations = 'translations';
+  static const String regScreen = 'reg_screen';
+  static const String regPhone = 'reg_phone';
+  static const String regVehicle = 'reg_vehicle';
+  static const String regCity = 'reg_city';
+  static const String regStoreData = 'reg_storeData';
+  static const String isLoggedIn = 'is_logged_in';
+  static const String deliveryBoyData = 'delivery_boy_data';
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const DeliveryApp());
+
+  final themeManager = ThemeManager();
+  themeManager.listenToSystemThemeChanges();
+
+  runApp(DeliveryApp(themeManager: themeManager));
 }
 
 class DeliveryApp extends StatelessWidget {
-  const DeliveryApp({super.key});
+  final ThemeManager themeManager;
+
+  const DeliveryApp({
+    super.key,
+    required this.themeManager,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'TryEat Delivery',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primaryColor: const Color(0xFFF95721),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFF95721)),
-        useMaterial3: true,
-      ),
-      home: const SplashScreen(),
-      routes: {
-        '/login': (context) => const LoginScreen(),
+    return AnimatedBuilder(
+      animation: themeManager,
+      builder: (context, child) {
+        return MaterialApp(
+          title: 'TryEat Delivery',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.getTheme(themeManager.currentBrightness),
+          home: const SplashScreen(),
+          routes: {
+            '/login': (context) => const LoginScreen(),
+          },
+        );
       },
     );
   }
@@ -56,7 +90,76 @@ class _SplashScreenState extends State<SplashScreen> {
     bool isLocationReady = await _checkLocationServicesAndPermissions();
 
     if (isLocationReady) {
-      _navigateToLanguageScreen();
+      _checkLoginAndNavigate();
+    }
+  }
+
+  Future<void> _checkLoginAndNavigate() async {
+    bool isLoggedIn = await AuthService.isLoggedIn();
+    final prefs = await SharedPreferences.getInstance();
+
+    // Use constants for keys
+    String? regScreen = prefs.getString(PrefKeys.regScreen);
+    String? regPhone = prefs.getString(PrefKeys.regPhone);
+
+    if (!mounted) return;
+
+    if (isLoggedIn) {
+      final dboy = await AuthService.getSavedDeliveryBoyData() ?? {};
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => HomeScreen(deliveryBoy: dboy)),
+      );
+    } else if (regScreen != null && regPhone != null) {
+      // User is in the middle of registration
+      Widget targetScreen;
+      switch (regScreen) {
+        case 'vehicle':
+          targetScreen = VehicleSelectionScreen(phoneNumber: regPhone);
+          break;
+        case 'city':
+          targetScreen = CitySelectionScreen(
+              phoneNumber: regPhone,
+              vehicle: prefs.getString(PrefKeys.regVehicle) ?? 'motorcycle'
+          );
+          break;
+        case 'store':
+          targetScreen = StoreSelectionScreen(city: prefs.getString(PrefKeys.regCity) ?? '');
+          break;
+        case 'aadhaar':
+          Map<String, dynamic> storeData = {};
+          try {
+            storeData = json.decode(prefs.getString(PrefKeys.regStoreData) ?? '{}');
+          } catch (_) {}
+          targetScreen = SubmitAadhaarScreen(storeData: storeData);
+          break;
+        case 'pan':
+        case 'personal_details':
+          targetScreen = const PanScannerScreen();
+          break;
+        case 'address':
+          targetScreen = const SubmitAddressDocumentsScreen();
+          break;
+        case 'selfie':
+          targetScreen = const TakeSelfieScreen();
+          break;
+        case 'payment':
+          targetScreen = const PaymentScreen();
+          break;
+        default:
+          targetScreen = const LanguageSelectionScreen();
+      }
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => targetScreen),
+      );
+    } else {
+      // Not logged in and no registration in progress
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const LanguageSelectionScreen()),
+      );
     }
   }
 
@@ -77,7 +180,6 @@ class _SplashScreenState extends State<SplashScreen> {
     return true;
   }
 
-  // === BLINKIT STYLE PERMISSION DIALOG ===
   void _showBlinkitStylePermissionDialog() {
     if (!mounted) return;
 
@@ -101,34 +203,41 @@ class _SplashScreenState extends State<SplashScreen> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.grey[800]
+                          : Colors.grey.shade100,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.location_on,
-                      color: Color(0xFFF95721),
+                      color: AppTheme.primaryColor,
                       size: 28,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Onboarding',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: Colors.black54,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white70
+                            : Colors.black54,
                       ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Allow TryEat Delivery Partner to access this device\'s location?',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Colors.black87,
                 ),
               ),
             ],
@@ -153,7 +262,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 onTap: () async {
                   Navigator.pop(context);
                   await _requestLocationPermission();
-                  _navigateToLanguageScreen();
+                  _checkLoginAndNavigate();
                 },
               ),
               _buildActionOption(
@@ -162,7 +271,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 onTap: () async {
                   Navigator.pop(context);
                   await _requestLocationPermissionOnce();
-                  _navigateToLanguageScreen();
+                  _checkLoginAndNavigate();
                 },
               ),
               _buildActionOption(
@@ -197,16 +306,19 @@ class _SplashScreenState extends State<SplashScreen> {
               value: title,
               groupValue: isSelected ? title : null,
               onChanged: (_) => onTap(),
-              activeColor: const Color(0xFFF95721),
+              activeColor: AppTheme.primaryColor,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
             ),
             const SizedBox(width: 4),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white
+                    : Colors.black87,
               ),
             ),
           ],
@@ -230,7 +342,10 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             Icon(
               icon,
-              color: isDestructive ? Colors.red : Colors.black54,
+              color: isDestructive ? Colors.red :
+              Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white70
+                  : Colors.black54,
               size: 22,
             ),
             const SizedBox(width: 16),
@@ -240,7 +355,10 @@ class _SplashScreenState extends State<SplashScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
-                  color: isDestructive ? Colors.red : Colors.black87,
+                  color: isDestructive ? Colors.red :
+                  Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Colors.black87,
                 ),
               ),
             ),
@@ -274,15 +392,23 @@ class _SplashScreenState extends State<SplashScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
           ),
-          title: const Text(
+          title: Text(
             'Turn on Location',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : Colors.black87,
             ),
           ),
-          content: const Text(
+          content: Text(
             'Location is turned off.\n\nPlease enable GPS to receive delivery orders.',
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white70
+                  : Colors.black54,
+            ),
           ),
           actions: [
             TextButton(
@@ -295,7 +421,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF95721),
+                backgroundColor: AppTheme.primaryColor,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -327,16 +453,21 @@ class _SplashScreenState extends State<SplashScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
           ),
-          title: const Text(
+          title: Text(
             'Location Required',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
-              color: Color(0xFFF95721),
+              color: AppTheme.primaryColor,
             ),
           ),
-          content: const Text(
+          content: Text(
             'Location access is required to receive delivery orders.\n\nPlease allow location access to continue.',
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white70
+                  : Colors.black54,
+            ),
           ),
           actions: [
             TextButton(
@@ -350,7 +481,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF95721),
+                backgroundColor: AppTheme.primaryColor,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -371,273 +502,29 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 
-  // =============================================
-  // === NAVIGATE TO LANGUAGE SCREEN ===
-  // =============================================
-  void _navigateToLanguageScreen() {
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const LanguageSelectionScreen(),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF95721),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.delivery_dining, color: Colors.white, size: 80),
-            const SizedBox(height: 16),
-            const Text(
-              'TryEat',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const Text(
-              'Delivery Partner',
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 40),
-            const CircularProgressIndicator(color: Colors.white),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// =============================================
-// LANGUAGE SELECTION SCREEN
-// =============================================
-class LanguageSelectionScreen extends StatefulWidget {
-  const LanguageSelectionScreen({super.key});
-
-  @override
-  State<LanguageSelectionScreen> createState() => _LanguageSelectionScreenState();
-}
-
-class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
-  String? _selectedLanguage;
-  bool _isProceedEnabled = false;
-
-  final List<LanguageModel> languages = [
-    LanguageModel(code: 'en', name: 'English', nativeName: 'English'),
-    LanguageModel(code: 'hi', name: 'Hindi', nativeName: 'हिन्दी'),
-    LanguageModel(code: 'te', name: 'Telugu', nativeName: 'తెలుగు'),
-    LanguageModel(code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ'),
-    LanguageModel(code: 'ta', name: 'Tamil', nativeName: 'தமிழ்'),
-    LanguageModel(code: 'mr', name: 'Marathi', nativeName: 'मराठी'),
-    LanguageModel(code: 'bn', name: 'Bengali', nativeName: 'বাংলা'),
-    LanguageModel(code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF95721).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.language,
-                      color: Color(0xFFF95721),
-                      size: 32,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Select language',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      Text(
-                        'Select one from below',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.black54,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 30),
-
-              // Language List
-              Expanded(
-                child: ListView.builder(
-                  itemCount: languages.length,
-                  itemBuilder: (context, index) {
-                    final language = languages[index];
-                    final isSelected = _selectedLanguage == language.code;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? const Color(0xFFF95721).withOpacity(0.08)
-                              : Colors.grey.shade50,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? const Color(0xFFF95721)
-                                : Colors.grey.shade200,
-                            width: isSelected ? 2 : 1,
-                          ),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          onTap: () {
-                            setState(() {
-                              _selectedLanguage = language.code;
-                              _isProceedEnabled = true;
-                            });
-                          },
-                          leading: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFFF95721)
-                                  : Colors.grey.shade200,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Center(
-                              child: Text(
-                                language.code.toUpperCase(),
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? Colors.white
-                                      : Colors.black54,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            language.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          subtitle: Text(
-                            language.nativeName,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                          trailing: isSelected
-                              ? Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF95721),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.check,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          )
-                              : null,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              // Proceed Button
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24.0),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _isProceedEnabled
-                          ? const Color(0xFFF95721)
-                          : Colors.grey.shade300,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: _isProceedEnabled
-                        ? () {
-                      // Navigate to login screen
-                      Navigator.pushReplacementNamed(context, '/login');
-                    }
-                        : null,
-                    child: Text(
-                      'Proceed',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: _isProceedEnabled
-                            ? Colors.white
-                            : Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFFFEF6E4),
+              Color(0xFFFDD734)
             ],
           ),
         ),
+        child: Image.asset(
+          'assets/images/splash.png',
+          fit: BoxFit.fitWidth,
+          alignment: Alignment.center,
+        ),
       ),
     );
   }
 }
 
-class LanguageModel {
-  final String code;
-  final String name;
-  final String nativeName;
-
-  LanguageModel({
-    required this.code,
-    required this.name,
-    required this.nativeName,
-  });
-}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "824586910883",
+    "project_id": "tryeatdelboy-26807",
+    "storage_bucket": "tryeatdelboy-26807.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:824586910883:android:8ebd9b65f1d93b22f09316",
+        "android_client_info": {
+          "package_name": "com.tryeatdel.tryeatdelivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCOdNlr4ZbvHrOKgcC3uuEQCWTK3x_EmWo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
