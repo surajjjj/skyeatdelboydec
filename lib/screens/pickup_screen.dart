@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import 'package:http_parser/http_parser.dart';
 
+import '../whatsapp_status_service.dart';
 import 'active_delivery_screen.dart';
 
 class PickupScreen extends StatefulWidget {
@@ -65,6 +66,8 @@ class _PickupScreenState extends State<PickupScreen> {
     _parseItems();
     _setupLocationAndMap();
     _startAutoRefresh();
+
+
   }
 
   @override
@@ -216,7 +219,7 @@ class _PickupScreenState extends State<PickupScreen> {
           if (_hasDataChanged(widget.orderData, newOrderData)) {
             widget.orderData.addAll(newOrderData);
             dataUpdated = true;
-          }
+            WhatsAppStatusService.checkAndSendStatusWhatsApp(widget.orderData);          }
         }
       }
 
@@ -748,7 +751,7 @@ class _PickupScreenState extends State<PickupScreen> {
 
         if (data['status'] == 'success') {
           widget.orderData['status'] = 'Picked Up';
-
+          await WhatsAppStatusService.checkAndSendStatusWhatsApp(widget.orderData, storeData: widget.storeData, forceSend: true);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(

@@ -13,6 +13,8 @@ import 'package:tryeatdelivery/screens/rto_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:http/http.dart' as http;
 
+import '../whatsapp_status_service.dart';
+
 class ActiveDeliveryScreen extends StatefulWidget {
   final Map<String, dynamic> orderData;
   final Map<String, dynamic> storeData;
@@ -27,14 +29,17 @@ class ActiveDeliveryScreen extends StatefulWidget {
   State<ActiveDeliveryScreen> createState() => _ActiveDeliveryScreenState();
 }
 
-class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
-  // YOUR PROVIDED GOOGLE MAPS API KEY
+class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> with WidgetsBindingObserver {  // YOUR PROVIDED GOOGLE MAPS API KEY
   static const String _googleApiKey = 'AIzaSyBLcNB8R6m1PigssleaaOIsKEJG9zsYtxQ';
-
+  Key _mapKey = UniqueKey();
   GoogleMapController? _mapController;
   Position? _currentPosition;
   Timer? _refreshTimer;
   Timer? _orderTimer;
+
+
+  bool _isMapReady = false;
+  bool _isRecoveringMap = false;
 
   final Set<Marker> _markers = {};
   final Set<Polyline> _polylines = {};
@@ -55,7 +60,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
   @override
   void initState() {
     super.initState();
-    _storeLat = double.tryParse(widget.storeData['latitude']?.toString() ?? '0') ?? 0;
+    WidgetsBinding.instance.addObserver(this);    _storeLat = double.tryParse(widget.storeData['latitude']?.toString() ?? '0') ?? 0;
     _storeLng = double.tryParse(widget.storeData['longitude']?.toString() ?? '0') ?? 0;
 
     _calculateOrderTime();
@@ -69,12 +74,108 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
     _orderTimer?.cancel();
     _mapController?.dispose();
     super.dispose();
   }
 
+
+
+  // ==========================================
+  // APP LIFECYCLE (RESUME/BACKGROUND) HANDLING
+  // ==========================================
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _handleAppResumed();
+    }
+  }
+
+  // Future<void> _handleAppResumed() async {
+  //   // 1. Force the Google Map widget to rebuild to fix the Android black screen issue
+  //   if (mounted) {
+  //     setState(() {
+  //       _mapKey = UniqueKey();
+  //     });
+  //   }
+  //
+  //   try {
+  //     // 2. App may have been asleep for hours/days. Get fresh rider coordinates.
+  //     Position newPosition = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+  //     _currentPosition = newPosition;
+  //
+  //     // 3. Recalculate route and ETA from the NEW fresh location to the EXISTING customer location
+  //     if (_customerLat != 0 && _customerLng != 0 && !_geocodingFailed) {
+  //       await _fetchRouteAndETA();
+  //     }
+  //
+  //     // 4. Update the markers and adjust the camera bounds
+  //     if (mounted) {
+  //       setState(() {
+  //         _updateMarkers();
+  //       });
+  //     }
+  //   } catch (e) {
+  //     debugPrint("Error resuming app location: $e");
+  //   }
+  // }
+
+
+  Future<void> _handleAppResumed() async {
+    if (!mounted) return;
+    if (_isRecoveringMap) return; // Prevent multiple rapid resume events
+
+    _isRecoveringMap = true;
+
+    try {
+      _isMapReady = false;
+      _mapController = null; // Sever tie to old, corrupted map controller
+
+      // 1. Force the Google Map widget to rebuild to fix the Android black screen
+      if (mounted) {
+        setState(() {
+          _mapKey = UniqueKey();
+        });
+      }
+
+      // Wait a moment for the flutter framework to unmount the old map
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      if (!mounted) return;
+
+      // 2. App may have been asleep for hours/days. Get fresh rider coordinates.
+      final Position newPosition = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      if (!mounted) return;
+      _currentPosition = newPosition;
+
+      // 3. Recalculate route and ETA from the NEW fresh location to the EXISTING customer location
+      if (_customerLat != 0 && _customerLng != 0 && !_geocodingFailed) {
+        await _fetchRouteAndETA();
+      }
+
+      // 4. Update the markers
+      if (mounted) {
+        setState(() {
+          _updateMarkers();
+        });
+      }
+
+      // DO NOT call _fitMapBounds() here.
+      // The NEW GoogleMap widget's onMapCreated callback will handle it safely.
+
+    } catch (e) {
+      debugPrint("Error recovering ActiveDeliveryScreen: $e");
+    } finally {
+      if (mounted) {
+        _isRecoveringMap = false;
+      }
+    }
+  }
   // ==========================================
   // DATA EXTRACTION & TIMERS
   // ==========================================
@@ -117,36 +218,145 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
   }
 
   Future<void> _geocodeCustomerAddress() async {
-    final String address = widget.orderData['user_address'] ?? '';
+    final String rawAddress = widget.orderData['user_address'] ?? '';
 
-    if (address.trim().isEmpty) {
+    if (rawAddress.trim().isEmpty) {
+      debugPrint('GEOCODING: Address is empty.');
       if (mounted) setState(() { _isGeocoding = false; _geocodingFailed = true; });
       return;
     }
 
+    // Safe normalization for search without modifying the original DB string
+    String searchAddress = rawAddress.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+    debugPrint('====================================');
+    debugPrint('CUSTOMER ADDRESS BEING SENT: $searchAddress');
+
+    bool geocodeSuccess = false;
+
+    // 1. TRY GOOGLE GEOCODING API
     try {
-      final url = 'https://maps.googleapis.com/maps/api/geocode/json?address=${Uri.encodeComponent(address)}&key=$_googleApiKey';
+      final url = 'https://maps.googleapis.com/maps/api/geocode/json?address=${Uri.encodeComponent(searchAddress)}&key=$_googleApiKey';
       final response = await http.get(Uri.parse(url));
+
+      debugPrint('GEOCODING HTTP STATUS: ${response.statusCode}');
+      debugPrint('GEOCODING RESPONSE: ${response.body}');
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        if (data['status'] == 'OK' && data['results'].isNotEmpty) {
-          final location = data['results'][0]['geometry']['location'];
-          _customerLat = location['lat'];
-          _customerLng = location['lng'];
+        final status = data['status'];
 
-          if (mounted) setState(() { _isGeocoding = false; _geocodingFailed = false; });
-          return;
+        debugPrint('GEOCODING GOOGLE STATUS: $status');
+
+        if (status == 'OK' && data['results'].isNotEmpty) {
+          final location = data['results'][0]['geometry']['location'];
+
+          _customerLat = double.parse(location['lat'].toString());
+          _customerLng = double.parse(location['lng'].toString());
+
+          debugPrint('GEOCODING SUCCESS (GOOGLE): Lat=$_customerLat, Lng=$_customerLng');
+          geocodeSuccess = true;
+        } else {
+          // Diagnostic output for ZERO_RESULTS, REQUEST_DENIED, etc.
+          if (data.containsKey('error_message')) {
+            debugPrint('GEOCODING ERROR MESSAGE: ${data['error_message']}');
+          }
         }
       }
     } catch (e) {
-      debugPrint('Geocoding error: $e');
+      debugPrint('Google Geocoding exception: $e');
     }
 
-    // Fallback if API fails
-    if (mounted) setState(() { _isGeocoding = false; _geocodingFailed = true; });
+    // 2. FALLBACK TO FLUTTER GEOCODING PACKAGE
+    // If the Google API fails, denies the request, or yields zero results.
+    if (!geocodeSuccess) {
+      debugPrint('GOOGLE GEOCODING FAILED. ATTEMPTING FALLBACK (geocoding package)...');
+      try {
+        final locations = await locationFromAddress(searchAddress);
+        if (locations.isNotEmpty) {
+          _customerLat = locations.first.latitude;
+          _customerLng = locations.first.longitude;
+
+          debugPrint('GEOCODING SUCCESS (FALLBACK): Lat=$_customerLat, Lng=$_customerLng');
+          geocodeSuccess = true;
+        }
+      } catch (e) {
+        debugPrint('Fallback Geocoding exception: $e');
+      }
+    }
+
+    // 3. FINAL STATE UPDATE
+    if (mounted) {
+      setState(() {
+        _isGeocoding = false;
+        _geocodingFailed = !geocodeSuccess;
+      });
+    }
+
+    if (!geocodeSuccess) {
+      debugPrint('GEOCODING COMPLETELY FAILED: Unable to extract coordinates.');
+    }
   }
 
+  // Future<void> _geocodeCustomerAddress() async {
+  //   final String rawAddress = widget.orderData['user_address'] ?? '';
+  //
+  //   if (rawAddress.trim().isEmpty) {
+  //     debugPrint('GEOCODING: Address is empty.');
+  //     if (mounted) setState(() { _isGeocoding = false; _geocodingFailed = true; });
+  //     return;
+  //   }
+  //
+  //   // Safe normalization for search without modifying the original DB string
+  //   // This removes excessive spaces or weird formatting that might break the API
+  //   String searchAddress = rawAddress.replaceAll(RegExp(r'\s+'), ' ').trim();
+  //
+  //   debugPrint('====================================');
+  //   debugPrint('CUSTOMER ADDRESS BEING SENT: $searchAddress');
+  //
+  //   try {
+  //     final url = 'https://maps.googleapis.com/maps/api/geocode/json?address=${Uri.encodeComponent(searchAddress)}&key=$_googleApiKey';
+  //     final response = await http.get(Uri.parse(url));
+  //
+  //     debugPrint('GEOCODING HTTP STATUS: ${response.statusCode}');
+  //     debugPrint('GEOCODING RESPONSE: ${response.body}');
+  //
+  //     if (response.statusCode == 200) {
+  //       final data = json.decode(response.body);
+  //       final status = data['status'];
+  //
+  //       debugPrint('GEOCODING GOOGLE STATUS: $status');
+  //
+  //       if (status == 'OK' && data['results'].isNotEmpty) {
+  //         final location = data['results'][0]['geometry']['location'];
+  //
+  //         _customerLat = double.parse(location['lat'].toString());
+  //         _customerLng = double.parse(location['lng'].toString());
+  //
+  //         debugPrint('GEOCODING SUCCESS: Lat=$_customerLat, Lng=$_customerLng');
+  //
+  //         if (mounted) {
+  //           setState(() {
+  //             _isGeocoding = false;
+  //             _geocodingFailed = false;
+  //           });
+  //         }
+  //         return;
+  //       } else {
+  //         // Diagnostic output for ZERO_RESULTS, REQUEST_DENIED, etc.
+  //         if (data.containsKey('error_message')) {
+  //           debugPrint('GEOCODING ERROR MESSAGE: ${data['error_message']}');
+  //         }
+  //       }
+  //     }
+  //   } catch (e) {
+  //     debugPrint('Geocoding exception: $e');
+  //   }
+  //
+  //   // Fallback if the Google API fails, denies the request, or yields zero results.
+  //   debugPrint('GEOCODING FAILED: Unable to extract coordinates.');
+  //   if (mounted) setState(() { _isGeocoding = false; _geocodingFailed = true; });
+  // }
   Future<void> _fetchRouteAndETA() async {
     if (_currentPosition == null || _customerLat == 0 || _customerLng == 0) return;
 
@@ -238,6 +448,9 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
         await _fetchRouteAndETA();
       }
 
+      // Store old address to detect if it changes during DB fetch
+      String oldAddress = widget.orderData['user_address'] ?? '';
+
       // 2. Fetch Order updates from your DB for instant payment changes
       final orderId = widget.orderData['id'] ?? widget.orderData['order_id'];
       final orderUrl = 'https://skyseaadmin.skynetitsolutions.com/get_data.php?table=skymart_order&id=$orderId';
@@ -247,7 +460,6 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
         final data = json.decode(orderResp.body);
         if (data['status'] == 'success' && data['data'] != null) {
 
-          // Safely handles both Objects and Lists from your PHP API
           Map<String, dynamic> newData = {};
           if (data['data'] is Map) {
             newData = Map<String, dynamic>.from(data['data']);
@@ -255,12 +467,26 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
             newData = Map<String, dynamic>.from(data['data'][0]);
           }
 
-          // Trigger instant UI rebuild if data is found
           if (newData.isNotEmpty && mounted) {
             setState(() {
               widget.orderData.addAll(newData);
             });
-          }
+            WhatsAppStatusService.checkAndSendStatusWhatsApp(widget.orderData);          }
+        }
+      }
+
+      // 3. Re-geocode ONLY if the address changed or became newly available
+      String newAddress = widget.orderData['user_address'] ?? '';
+      bool addressChanged = oldAddress.trim() != newAddress.trim() && newAddress.trim().isNotEmpty;
+      bool addressNewlyAvailable = oldAddress.trim().isEmpty && newAddress.trim().isNotEmpty && _geocodingFailed;
+
+      if (addressChanged || addressNewlyAvailable) {
+        debugPrint('Address change detected during polling. Retrying geocoding...');
+        await _geocodeCustomerAddress();
+
+        // If successful, calculate the route immediately
+        if (!_geocodingFailed) {
+          await _fetchRouteAndETA();
         }
       }
 
@@ -275,7 +501,6 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
       _isRefreshing = false;
     }
   }
-
   void _updateMarkers() {
     if (_currentPosition == null) return;
 
@@ -310,25 +535,56 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
       anchor: const Offset(0.5, 0.5),
     ));
 
-    _fitMapBounds();
+    // _fitMapBounds();
+
+    if (_isMapReady && _mapController != null) {
+      _fitMapBounds();
+    }
   }
 
-  void _fitMapBounds() {
-    if (_mapController == null || _currentPosition == null || _customerLat == 0) return;
+  // void _fitMapBounds() {
+  //   if (_mapController == null || _currentPosition == null || _customerLat == 0) return;
+  //
+  //   LatLngBounds bounds = LatLngBounds(
+  //     southwest: LatLng(
+  //       _currentPosition!.latitude < _customerLat ? _currentPosition!.latitude : _customerLat,
+  //       _currentPosition!.longitude < _customerLng ? _currentPosition!.longitude : _customerLng,
+  //     ),
+  //     northeast: LatLng(
+  //       _currentPosition!.latitude > _customerLat ? _currentPosition!.latitude : _customerLat,
+  //       _currentPosition!.longitude > _customerLng ? _currentPosition!.longitude : _customerLng,
+  //     ),
+  //   );
+  //   _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 80));
+  // }
 
-    LatLngBounds bounds = LatLngBounds(
-      southwest: LatLng(
-        _currentPosition!.latitude < _customerLat ? _currentPosition!.latitude : _customerLat,
-        _currentPosition!.longitude < _customerLng ? _currentPosition!.longitude : _customerLng,
-      ),
-      northeast: LatLng(
-        _currentPosition!.latitude > _customerLat ? _currentPosition!.latitude : _customerLat,
-        _currentPosition!.longitude > _customerLng ? _currentPosition!.longitude : _customerLng,
-      ),
-    );
-    _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 80));
+  Future<void> _fitMapBounds() async {
+    if (!mounted ||
+        !_isMapReady ||
+        _mapController == null ||
+        _currentPosition == null ||
+        _customerLat == 0 ||
+        _customerLng == 0) {
+      return;
+    }
+
+    try {
+      LatLngBounds bounds = LatLngBounds(
+        southwest: LatLng(
+          _currentPosition!.latitude < _customerLat ? _currentPosition!.latitude : _customerLat,
+          _currentPosition!.longitude < _customerLng ? _currentPosition!.longitude : _customerLng,
+        ),
+        northeast: LatLng(
+          _currentPosition!.latitude > _customerLat ? _currentPosition!.latitude : _customerLat,
+          _currentPosition!.longitude > _customerLng ? _currentPosition!.longitude : _customerLng,
+        ),
+      );
+
+      await _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 80));
+    } catch (e) {
+      debugPrint('Map camera recovery failed safely: $e');
+    }
   }
-
   // ==========================================
   // ACTIONS
   // ==========================================
@@ -347,26 +603,58 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
     }
   }
 
+  // ---> UPDATED NAVIGATION LOGIC <---
   Future<void> _launchGoogleMapsNavigation() async {
     final String address = widget.orderData['user_address'] ?? '';
 
-    Uri url;
+    // Primary flow: Use precise Latitude and Longitude
     if (_customerLat != 0 && _customerLng != 0) {
-      url = Uri.parse('google.navigation:q=$_customerLat,$_customerLng&mode=d');
-    } else if (address.isNotEmpty) {
-      url = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Address not available.')));
-      return;
-    }
+      // Direct intent for Google Maps App
+      final Uri androidAppUrl = Uri.parse('google.navigation:q=$_customerLat,$_customerLng&mode=d');
+      // Universal Web Fallback
+      final Uri webUrl = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$_customerLat,$_customerLng&travelmode=driving');
 
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url);
+      try {
+        if (Platform.isAndroid && await canLaunchUrl(androidAppUrl)) {
+          await launchUrl(androidAppUrl, mode: LaunchMode.externalApplication);
+          return;
+        }
+      } catch (e) {
+        debugPrint('App URL launch failed: $e');
+      }
+
+      if (await canLaunchUrl(webUrl)) {
+        await launchUrl(webUrl, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not open Google Maps. Please install the app.'))
+          );
+        }
+      }
+    }
+    // Fallback flow: Use Address String if Geocoding failed but address exists
+    else if (address.trim().isNotEmpty && address != 'No Address') {
+      debugPrint('Navigating using string address fallback: $address');
+      final Uri fallbackWebUrl = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
+
+      if (await canLaunchUrl(fallbackWebUrl)) {
+        await launchUrl(fallbackWebUrl, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Navigation unavailable for this address.'))
+          );
+        }
+      }
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open Google Maps.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Customer address is not available for navigation.'))
+        );
+      }
     }
   }
-
   // ==========================================
   // UI BUILDERS
   // ==========================================
@@ -378,6 +666,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
         children: [
           // 1. FULL SCREEN GOOGLE MAP
           GoogleMap(
+            key: _mapKey, // <--- ADD THIS LINE
             initialCameraPosition: CameraPosition(
               target: LatLng(
                   _customerLat != 0 ? _customerLat : (_currentPosition?.latitude ?? 20.5937),
@@ -391,7 +680,21 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
             mapToolbarEnabled: false,
             markers: _markers,
             polylines: _polylines,
-            onMapCreated: (controller) => _mapController = controller,
+            // onMapCreated: (controller) => _mapController = controller,
+
+        onMapCreated: (controller) {
+          if (!mounted) return;
+
+          _mapController = controller;
+          _isMapReady = true;
+
+          // PostFrameCallback guarantees the widget tree has finished drawing
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_isMapReady) return;
+            _fitMapBounds();
+          });
+        },
+
           ),
 
           // Loading overlay if geocoding
@@ -550,7 +853,8 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
             ),
             Row(
               children: [
-                if (!_geocodingFailed && _customerLat != 0 && _customerLng != 0) ...[
+                // Only show if we have valid coordinates OR a valid address string to fall back on
+                if ((_customerLat != 0 && _customerLng != 0) || (address != 'No Address' && address.trim().isNotEmpty)) ...[
                   IconButton(
                     onPressed: _launchGoogleMapsNavigation,
                     icon: const Icon(Icons.navigation, color: Colors.blueAccent),
@@ -586,7 +890,7 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
                   if (_geocodingFailed)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 4),
-                      child: Text("Unable to locate customer's address on map.", style: TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text("Unable to locate exact coordinates on map. Showing rough area.", style: TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   Text(address, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87)),
                   if (landmark.isNotEmpty)
@@ -625,7 +929,6 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
 
     double amount = 0.0;
 
-    // CHANGED HERE: Now prioritizing total_amount over grand_total_cut_del_charge
     final totalAmount = widget.orderData['total_amount'];
     final grandTotalCut = widget.orderData['grand_total_cut_del_charge'];
 
@@ -701,7 +1004,6 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
           height: 54,
           child: FilledButton(
             onPressed: () {
-              // 🔥 Navigate to the new Delivery Confirmation Flow
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -1087,7 +1389,7 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
     setState(() { _isLoading = true; _loadingMessage = 'Verifying OTP...'; });
     await Future.delayed(const Duration(milliseconds: 500));
 
-    if (enteredOtp == _generatedOtp || enteredOtp == '1234') {
+    if (enteredOtp == _generatedOtp) {
       _proceedToPaymentCheck();
     } else {
       _otpAttempts++;
@@ -1132,6 +1434,7 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
       debugPrint("WhatsApp API Error: $e");
     }
   }
+
 
   Future<void> _submitCancellation() async {
     if (_selectedCancelReason == null) {
@@ -1180,6 +1483,9 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
         }),
       );
 
+      // Force local status update and send message
+      widget.orderData['status'] = 'Cancelled';
+      await WhatsAppStatusService.checkAndSendStatusWhatsApp(widget.orderData, storeData: widget.storeData, forceSend: true);
       // STEP 2: Update delivery_boys (Make available)
       await http.post(
         Uri.parse('https://tryeat-localadmin.skyeat.in/Store_API.php?table=delivery_boys'),
@@ -1190,23 +1496,10 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
         }),
       );
 
-      // STEP 3: Insert delivery_boy_earnings (Attempt Fee)
-      await http.post(
-        Uri.parse('https://tryeat-localadmin.skyeat.in/Store_API.php?table=delivery_boy_earnings'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'order_id': orderId.toString(),
-          'store_id': storeId.toString(),
-          'delivery_boy_id': deliveryBoyId.toString(),
-          'earning_type': 'Attempt',
-          'amount': '15',
-          'payment_status': 'Pending',
-          'description': 'Customer Cancelled Order',
-          'transaction_date': DateTime.now().toIso8601String()
-        }),
-      );
+      // NOTE: delivery_boy_earnings insert intentionally SKIPPED on cancellation.
+      // No "Attempt Fee" row is created anymore.
 
-      // STEP 4: Fetch Store Manager Phone
+      // STEP 3 (was STEP 4): Fetch Store Manager Phone
       String storeManagerPhone = '';
       try {
         final storeResp = await http.get(Uri.parse('https://tryeat-localadmin.skyeat.in/Store_API.php?table=stores&id=$storeId'));
@@ -1221,7 +1514,7 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
         debugPrint('Store fetch error: $e');
       }
 
-      // STEP 5: Send WhatsApp Notifications
+      // STEP 4 (was STEP 5): Send WhatsApp Notifications
       if (customerPhone.isNotEmpty) {
         _sendWhatsAppMessage(customerPhone, "Your SkyEat order has been cancelled.\nReason:\n$finalReason");
       }
@@ -1233,7 +1526,7 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
       // SUCCESS: Navigate to Home/Dashboard
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Order Cancelled Successfully. ₹15 Attempt Fee Added.'),
+          content: Text('Order Cancelled Successfully.'),
           backgroundColor: Colors.orange,
         ));
         Navigator.popUntil(context, (route) => route.isFirst); // Returns to Dashboard
@@ -1247,6 +1540,125 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
       if (mounted) setState(() => _isLoading = false);
     }
   }
+
+  // Future<void> _submitCancellation() async {
+  //   if (_selectedCancelReason == null) {
+  //     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a cancellation reason.')));
+  //     return;
+  //   }
+  //   if (_selectedCancelReason == 'Other' && _otherCancelReasonController.text.trim().isEmpty) {
+  //     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter a custom reason.')));
+  //     return;
+  //   }
+  //
+  //   setState(() {
+  //     _isLoading = true;
+  //     _loadingMessage = 'Processing Cancellation...';
+  //   });
+  //
+  //   try {
+  //     final prefs = await SharedPreferences.getInstance();
+  //
+  //     final orderId = widget.orderData['id'] ?? widget.orderData['order_id'];
+  //     final storeId = widget.orderData['store_id'] ?? widget.storeData['id'];
+  //
+  //     // Extract Delivery Boy Data (From Widget first, fallback to SharedPreferences)
+  //     final deliveryBoyId = widget.orderData['delivery_boy_id'] ?? prefs.getString('delivery_boy_id') ?? '0';
+  //     final deliveryBoyName = widget.orderData['delivery_boy_name'] ?? prefs.getString('delivery_boy_name') ?? 'Delivery Boy';
+  //
+  //     final finalReason = _selectedCancelReason == 'Other' ? _otherCancelReasonController.text.trim() : _selectedCancelReason!;
+  //     final customerName = widget.orderData['user_name'] ?? 'Customer';
+  //     final customerPhone = widget.orderData['user_phone'] ?? '';
+  //
+  //     // STEP 1: Update skymart_order
+  //     await http.post(
+  //       Uri.parse('https://skyseaadmin.skynetitsolutions.com/get_data.php?table=skymart_order&operation=update'),
+  //       headers: {'Content-Type': 'application/json'},
+  //       body: json.encode({
+  //         'id': orderId.toString(),
+  //         'status': 'Cancelled',
+  //         'payment_status': 'Cancelled',
+  //         'failed_reason': 'Customer Cancelled',
+  //         'Cannot_Deliver_Delivery_boy_reason': finalReason,
+  //         'customer_cancel_reason': finalReason, // Fallback for DB Schema safety
+  //         'delivery_boy_id': deliveryBoyId.toString(), // CRITICAL: Kept intact
+  //         'delivery_boy_name': deliveryBoyName.toString(), // CRITICAL: Kept intact
+  //         'store_id': storeId.toString(), // CRITICAL: Kept intact
+  //         'updated_at': DateTime.now().toIso8601String()
+  //       }),
+  //     );
+  //
+  //     // ---> ADD THESE TWO LINES: Force local status update and send message
+  //     widget.orderData['status'] = 'Cancelled';
+  //     WhatsAppStatusService.checkAndSendStatusWhatsApp(widget.orderData);
+  //
+  //     // STEP 2: Update delivery_boys (Make available)
+  //     await http.post(
+  //       Uri.parse('https://tryeat-localadmin.skyeat.in/Store_API.php?table=delivery_boys'),
+  //       headers: {'Content-Type': 'application/json'},
+  //       body: json.encode({
+  //         'id': deliveryBoyId.toString(),
+  //         'is_available': '1'
+  //       }),
+  //     );
+  //
+  //     // STEP 3: Insert delivery_boy_earnings (Attempt Fee)
+  //     await http.post(
+  //       Uri.parse('https://tryeat-localadmin.skyeat.in/Store_API.php?table=delivery_boy_earnings'),
+  //       headers: {'Content-Type': 'application/json'},
+  //       body: json.encode({
+  //         'order_id': orderId.toString(),
+  //         'store_id': storeId.toString(),
+  //         'delivery_boy_id': deliveryBoyId.toString(),
+  //         'earning_type': 'Attempt',
+  //         'amount': '15',
+  //         'payment_status': 'Pending',
+  //         'description': 'Customer Cancelled Order',
+  //         'transaction_date': DateTime.now().toIso8601String()
+  //       }),
+  //     );
+  //
+  //     // STEP 4: Fetch Store Manager Phone
+  //     String storeManagerPhone = '';
+  //     try {
+  //       final storeResp = await http.get(Uri.parse('https://tryeat-localadmin.skyeat.in/Store_API.php?table=stores&id=$storeId'));
+  //       if (storeResp.statusCode == 200) {
+  //         final sData = json.decode(storeResp.body);
+  //         if (sData['data'] != null && sData['data'].isNotEmpty) {
+  //           final store = sData['data'] is List ? sData['data'][0] : sData['data'];
+  //           storeManagerPhone = store['store_manager_phone'] ?? '';
+  //         }
+  //       }
+  //     } catch (e) {
+  //       debugPrint('Store fetch error: $e');
+  //     }
+  //
+  //     // STEP 5: Send WhatsApp Notifications
+  //     if (customerPhone.isNotEmpty) {
+  //       _sendWhatsAppMessage(customerPhone, "Your SkyEat order has been cancelled.\nReason:\n$finalReason");
+  //     }
+  //     if (storeManagerPhone.isNotEmpty) {
+  //       _sendWhatsAppMessage(storeManagerPhone, "Customer cancelled Order #$orderId.\nReason:\n$finalReason");
+  //     }
+  //     _sendWhatsAppMessage(_adminPhone, "Order #$orderId cancelled by customer.\nReason:\n$finalReason");
+  //
+  //     // SUCCESS: Navigate to Home/Dashboard
+  //     if (mounted) {
+  //       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+  //         content: Text('Order Cancelled Successfully. ₹15 Attempt Fee Added.'),
+  //         backgroundColor: Colors.orange,
+  //       ));
+  //       Navigator.popUntil(context, (route) => route.isFirst); // Returns to Dashboard
+  //     }
+  //
+  //   } catch (e) {
+  //     if (mounted) {
+  //       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to cancel order: $e')));
+  //     }
+  //   } finally {
+  //     if (mounted) setState(() => _isLoading = false);
+  //   }
+  // }
 
   // ==========================================
   // RAZORPAY & PHOTO LOGIC (UNCHANGED)
@@ -1472,6 +1884,9 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
         }),
       );
 
+      // ---> ADD THESE TWO LINES: Force local status update and send message
+      widget.orderData['status'] = 'Delivered';
+      await WhatsAppStatusService.checkAndSendStatusWhatsApp(widget.orderData, storeData: widget.storeData, forceSend: true);
       setState(() => _loadingMessage = 'Updating Status...');
       await http.post(
         Uri.parse('https://tryeat-localadmin.skyeat.in/Store_API.php?table=delivery_boys'),
@@ -1758,11 +2173,31 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
                 side: BorderSide.none,
               ),
             ],
-          )
+          ),
+
+          const SizedBox(height: 40),
+
+          Center(
+            child: TextButton.icon(
+              onPressed: () => setState(() => _currentStep = 5), // Navigates directly to Cancel Order Step
+              icon: Icon(Icons.cancel_outlined, color: Colors.red.shade400),
+              label: Text(
+                "Customer Wants to Cancel Order",
+                style: TextStyle(
+                    color: Colors.red.shade600,
+                    fontWeight: FontWeight.bold,
+                    decoration: TextDecoration.underline,
+                    decorationColor: Colors.red.shade600
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
+
+
 
   // ==========================================
   // STEP 2: CASH COLLECTION UI + CANCEL BUTTON
@@ -2284,7 +2719,9 @@ class _DeliveryConfirmationScreenState extends State<DeliveryConfirmationScreen>
 // Utility class for drawing gradient backgrounds
 class LinearEffect extends LinearGradient {
   const LinearEffect({required super.colors, super.begin, super.end});
-}// =========================================================
+}
+
+// =========================================================
 // DELIVERY COMPLETE SUCCESS SCREEN
 // =========================================================
 class DeliverySuccessScreen extends StatefulWidget {

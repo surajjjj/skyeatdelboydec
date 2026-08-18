@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http; // Added http import
 import '../services_odrnotfiction/order_notification_service.dart';
+import '../whatsapp_status_service.dart';
 
 class NewOrderAlert extends StatefulWidget {
   final Map<String, dynamic> orderData;
@@ -109,6 +110,13 @@ class _NewOrderAlertState extends State<NewOrderAlert> {
 
       if (result['success']) {
 
+
+        // ---> FIX: ADD THIS FOR ACCEPTED <---
+        widget.orderData['status'] = 'Accepted';
+        await WhatsAppStatusService.checkAndSendStatusWhatsApp(widget.orderData, storeData: widget.storeData, forceSend: true);
+        // ------------------------------------
+
+        // ==========================================
         // ==========================================
         // UPDATE DELIVERY BOY AVAILABILITY TO 0
         // ==========================================
