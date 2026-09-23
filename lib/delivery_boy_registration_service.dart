@@ -119,77 +119,84 @@ class DeliveryBoyService {
     String? documentFrontPath,
     String? documentBackPath,
     String? faceImagePath,
-
+    String? username,
+    String? email,
+    String? address,
+    String? state,
+    String? pincode,
+    String? vehicleNumber,
+    String? vehicleModel,
+    String? licenseNumber,
+    String? licenseExpiry,
+    String? aadharNumber,
+    String? bankName,
+    String? accountNumber,
+    String? ifscCode,
+    String? upiId,
+    String? profilePhotoPath,
+    String? idProofPath,
+    String? drivingLicensePath,
+    String? altMobile,
+    String? password,
   }) async {
     try {
-      print('📤 Starting saveDeliveryBoy for phone: $phoneNumber');
-
-      // Upload images first
+      // Upload PAN & Selfie images
       final uploadedPanImage = await uploadImage(panImagePath, 'pan');
       final uploadedFrontImage = await uploadImage(documentFrontPath, 'document_front');
       final uploadedBackImage = await uploadImage(documentBackPath, 'document_back');
       final uploadedFaceImage = await uploadImage(faceImagePath, 'face');
 
-      print('📸 Upload results:');
-      print('  PAN: $uploadedPanImage');
-      print('  Front: $uploadedFrontImage');
-      print('  Back: $uploadedBackImage');
-      print('  Face: $uploadedFaceImage');
-
-      // Check if delivery boy exists
       final existingBoy = await getDeliveryBoyByPhone(phoneNumber);
 
-      final username = 'DB_${phoneNumber.isNotEmpty ? phoneNumber : DateTime.now().millisecondsSinceEpoch.toString()}';
-      final email = 'delivery_${phoneNumber.isNotEmpty ? phoneNumber : DateTime.now().millisecondsSinceEpoch.toString()}@tryeat.com';
-
-      print('📝 Generated username: $username');
-      print('📝 Generated email: $email');
-
+      // ✅ FIX 1: NO MORE DUMMY GENERATORS! Just pass what was typed or empty strings.
       Map<String, dynamic> requestData = {
         'mobile_number': phoneNumber,
         'full_name': fullName.isNotEmpty ? fullName : 'Delivery Boy',
-        'username': username,
-        'email': email,
+        'username': username ?? '',
+        'email': email ?? '',
         'vehicle_type': vehicleType,
         'city': city,
         'store_id': storeId,
         'pan_number': panNumber,
-        'is_active': 0, // ✅ Default 0 - pending admin approval
+        'is_active': 0,
         'is_available': 0,
         'joined_date': DateTime.now().toIso8601String().split('T')[0],
+        'address': address ?? '',
+        'state': state ?? '',
+        'pincode': pincode ?? '',
+        'vehicle_number': vehicleNumber ?? '',
+        'vehicle_model': vehicleModel ?? '',
+        'license_number': licenseNumber ?? '',
+        'license_expiry': licenseExpiry ?? '',
+        'aadhar_number': aadharNumber ?? '',
+        'bank_name': bankName ?? '',
+        'account_number': accountNumber ?? '',
+        'ifsc_code': ifscCode ?? '',
+        'upi_id': upiId ?? '',
+        'alternate_number': altMobile ?? '',
+        'profile_photo': profilePhotoPath,
+        'id_proof': idProofPath,
+        'driving_license': drivingLicensePath,
       };
 
-      // Add image paths if uploaded
-      if (uploadedPanImage != null && uploadedPanImage.isNotEmpty) {
-        requestData['pan_image'] = uploadedPanImage;
+      if (password != null && password.isNotEmpty) {
+        requestData['password'] = password;
       }
-      if (uploadedFrontImage != null && uploadedFrontImage.isNotEmpty) {
-        requestData['document_front_image'] = uploadedFrontImage;
-      }
-      if (uploadedBackImage != null && uploadedBackImage.isNotEmpty) {
-        requestData['document_back_image'] = uploadedBackImage;
-      }
-      if (uploadedFaceImage != null && uploadedFaceImage.isNotEmpty) {
-        requestData['face_image'] = uploadedFaceImage;
-      }
+
+      if (uploadedPanImage != null && uploadedPanImage.isNotEmpty) requestData['pan_image'] = uploadedPanImage;
+      if (uploadedFrontImage != null && uploadedFrontImage.isNotEmpty) requestData['document_front_image'] = uploadedFrontImage;
+      if (uploadedBackImage != null && uploadedBackImage.isNotEmpty) requestData['document_back_image'] = uploadedBackImage;
+      if (uploadedFaceImage != null && uploadedFaceImage.isNotEmpty) requestData['face_image'] = uploadedFaceImage;
 
       if (existingBoy != null) {
         requestData['id'] = existingBoy['id'];
-        print('📤 Updating existing delivery boy ID: ${existingBoy['id']}');
-      } else {
-        print('📤 Creating new delivery boy');
       }
-
-      print('📤 Request data: $requestData');
 
       final response = await http.post(
         Uri.parse('$API_URL?table=delivery_boys'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode(requestData),
       ).timeout(const Duration(seconds: 30));
-
-      print('📥 Response status: ${response.statusCode}');
-      print('📥 Response body: ${response.body}');
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -198,20 +205,12 @@ class DeliveryBoyService {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt('delivery_boy_id', id);
           await prefs.setString('delivery_boy_data', json.encode(requestData));
-          print('✅ Delivery boy saved successfully with ID: $id');
-          return {
-            'success': true,
-            'id': id,
-            'data': data,
-          };
+          return {'success': true, 'id': id, 'data': data};
         }
-        print('❌ API returned error: ${data['message']}');
         return {'success': false, 'error': data['message'] ?? 'Failed to save'};
       }
-      print('❌ HTTP error: ${response.statusCode}');
       return {'success': false, 'error': 'Server error: ${response.statusCode}'};
     } catch (e) {
-      print('❌ Error saving delivery boy: $e');
       return {'success': false, 'error': e.toString()};
     }
   }

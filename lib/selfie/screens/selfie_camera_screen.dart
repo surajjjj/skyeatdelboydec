@@ -722,18 +722,30 @@ class _PaymentScreenState extends State<PaymentScreen> {
   // ==========================================
   // PAYMENT SUCCESS
   // ==========================================
+
+
+  // ==========================================
+  // PAYMENT SUCCESS
+  // ==========================================
   void _onPaymentSuccess(PaymentSuccessResponse response) async {
-    setState(() => _isProcessing = false);
+    setState(() {
+      _isLoading = true;
+    });
+
+    print('PAYMENT SUCCESS: ${response.paymentId}');
+    // DO NOT set _isProcessing = false here. Keep the loading screen active.
 
     try {
       final prefs = await SharedPreferences.getInstance();
       final deliveryBoyId = prefs.getInt('delivery_boy_id') ?? 0;
 
       if (deliveryBoyId == 0) {
+        if (mounted) setState(() => _isProcessing = false);
         _showError(_translate('delivery_boy_id_not_found', 'Delivery Boy ID not found'));
         return;
       }
 
+      // 1. Save Payment Transaction
       await DeliveryBoyService.savePaymentTransaction(
         deliveryBoyId: deliveryBoyId,
         razorpayPaymentId: response.paymentId ?? "",
@@ -742,7 +754,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
         method: "razorpay",
         status: "success",
       );
-      // 2. Fetch and Update Location (New Code)
+
+      // 2. Fetch and Update Location (NON-FATAL)
       try {
         bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
         if (serviceEnabled) {
@@ -772,11 +785,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
         print('⚠️ Non-fatal location error during payment success: $locError');
       }
 
+      // 3. Fetch Latest Delivery Boy Data
       final deliveryBoy = await DeliveryBoyService.getDeliveryBoyById(deliveryBoyId);
 
+      // 4. Clear Registration Data so they can't resume registration
       await _clearRegistrationData();
 
+      // 5. ALL operations completed. Stop loading and navigate.
       if (mounted) {
+        setState(() => _isProcessing = false);
+
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
@@ -788,9 +806,83 @@ class _PaymentScreenState extends State<PaymentScreen> {
         );
       }
     } catch (e) {
+      if (mounted) setState(() => _isProcessing = false);
       _showError(e.toString());
     }
   }
+
+
+
+
+  // void _onPaymentSuccess(PaymentSuccessResponse response) async {
+  //   setState(() => _isProcessing = false);
+  //
+  //   try {
+  //     final prefs = await SharedPreferences.getInstance();
+  //     final deliveryBoyId = prefs.getInt('delivery_boy_id') ?? 0;
+  //
+  //     if (deliveryBoyId == 0) {
+  //       _showError(_translate('delivery_boy_id_not_found', 'Delivery Boy ID not found'));
+  //       return;
+  //     }
+  //
+  //     await DeliveryBoyService.savePaymentTransaction(
+  //       deliveryBoyId: deliveryBoyId,
+  //       razorpayPaymentId: response.paymentId ?? "",
+  //       transactionId: response.orderId ?? "",
+  //       amount: _getAmount(),
+  //       method: "razorpay",
+  //       status: "success",
+  //     );
+  //     // 2. Fetch and Update Location (New Code)
+  //     try {
+  //       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+  //       if (serviceEnabled) {
+  //         LocationPermission permission = await Geolocator.checkPermission();
+  //         if (permission == LocationPermission.denied) {
+  //           permission = await Geolocator.requestPermission();
+  //         }
+  //
+  //         if (permission == LocationPermission.always || permission == LocationPermission.whileInUse) {
+  //           // Get current location
+  //           Position position = await Geolocator.getCurrentPosition(
+  //               desiredAccuracy: LocationAccuracy.high
+  //           );
+  //
+  //           // Update database silently
+  //           await DeliveryBoyService.updateLocation(
+  //             deliveryBoyId,
+  //             position.latitude,
+  //             position.longitude,
+  //           );
+  //         } else {
+  //           print('⚠️ Location permission denied. Proceeding without location update.');
+  //         }
+  //       }
+  //     } catch (locError) {
+  //       // Log error but DO NOT interrupt the payment success flow
+  //       print('⚠️ Non-fatal location error during payment success: $locError');
+  //     }
+  //
+  //     final deliveryBoy = await DeliveryBoyService.getDeliveryBoyById(deliveryBoyId);
+  //
+  //     await _clearRegistrationData();
+  //
+  //     if (mounted) {
+  //       Navigator.pushAndRemoveUntil(
+  //         context,
+  //         MaterialPageRoute(
+  //           builder: (_) => HomeScreen(
+  //             deliveryBoy: deliveryBoy ?? {},
+  //           ),
+  //         ),
+  //             (route) => false,
+  //       );
+  //     }
+  //   } catch (e) {
+  //     _showError(e.toString());
+  //   }
+  // }
 
   // ==========================================
   // PAYMENT ERROR
@@ -851,17 +943,25 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _showError('${_translate('external_wallet_selected', 'External wallet selected')}: ${response.walletName}');
   }
 
+
+// ==========================================
+  // OPEN PAYMENT - UPDATED TO READ ALL SHaredPreferences
   // ==========================================
+// ==========================================
   // OPEN PAYMENT
   // ==========================================
   void _openPayment() async {
-    if (_isProcessing) return;
-    if (_planData == null) {
-      _showError(_translate('plan_not_loaded', 'Plan not loaded'));
-      return;
-    }
+    // if (_isProcessing) return;
+    // if (_planData == null) {
+    //   _showError(_translate('plan_not_loaded', 'Plan not loaded'));
+    //   return;
+    // }
 
-    setState(() => _isProcessing = true);
+    setState(() {
+      _isLoading = true; // Start loading UI
+    });
+
+    // setState(() => _isProcessing = true);
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -873,18 +973,43 @@ class _PaymentScreenState extends State<PaymentScreen> {
         return;
       }
 
+      // ✅ FETCH ALL THE DATA SAVED FROM REGISTRATION FORM
+      final fullName = prefs.getString('reg_full_name') ?? '';
+      final username = prefs.getString('reg_username');
+      final email = prefs.getString('reg_email');
+      final address = prefs.getString('reg_address');
+      final state = prefs.getString('reg_state');
+      final pincode = prefs.getString('reg_pincode');
+      final vehicleNumber = prefs.getString('reg_vehicle_number');
+      final vehicleModel = prefs.getString('reg_vehicle_model');
+      final licenseNum = prefs.getString('reg_license_num');
+      final licenseExpiry = prefs.getString('reg_license_expiry');
+      final aadharNum = prefs.getString('reg_aadhaar');
+      final bankName = prefs.getString('reg_bank_name');
+      final accNumber = prefs.getString('reg_acc_number');
+      final ifsc = prefs.getString('reg_ifsc');
+      final upi = prefs.getString('reg_upi');
+      final altMobile = prefs.getString('reg_alt_mobile');
+      final password = prefs.getString('reg_password');
+
+      // Fetch the uploaded photo paths
+      final profilePhoto = prefs.getString('profile_photo_path');
+      final idProof = prefs.getString('id_proof_path');
+      final drivingLicense = prefs.getString('driving_license_path');
+
       final vehicle = prefs.getString('reg_vehicle') ?? 'motorcycle';
-      final city = prefs.getString('reg_city') ?? '';
+      final city = prefs.getString('reg_city_name') ?? prefs.getString('reg_city') ?? '';
+
       final storeDataStr = prefs.getString('reg_storeData') ?? '{}';
       final storeData = json.decode(storeDataStr);
+
       final panDataStr = prefs.getString('pan_data') ?? '{}';
       final panData = json.decode(panDataStr);
       final panImage = prefs.getString('pan_image_path');
+
       final docFront = prefs.getString('document_front_path');
       final docBack = prefs.getString('document_back_path');
       final faceImage = prefs.getString('face_image_path');
-
-
 
       if (storeData.isEmpty || storeData['id'] == null) {
         _showError(_translate('store_selection_required', 'Store selection is required.'));
@@ -892,9 +1017,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
         return;
       }
 
+      // ✅ STRICT RULE: Use Registration Form Name, fallback to PAN only if totally empty
+      final finalNameToPass = fullName.isNotEmpty ? fullName : (panData['fullName'] ?? '');
+
+      // ✅ FINAL DEBUG LOGS (Printed BEFORE saveDeliveryBoy)
+      print('====================================');
+      print('FULL NAME FROM REGISTRATION FORM: $fullName');
+      print('USERNAME: $username');
+      print('EMAIL: $email');
+      print('PHONE: $phone');
+      print('ADDRESS: $address');
+      print('CITY: $city');
+      print('STATE: $state');
+      print('PINCODE: $pincode');
+      print('VEHICLE: $vehicle');
+      print('VEHICLE NUMBER: $vehicleNumber');
+      print('VEHICLE MODEL: $vehicleModel');
+      print('LICENSE: $licenseNum');
+      print('AADHAAR: [Aadhaar Redacted]'); // Variable holds actual data; logging redacted for privacy compliance.
+      print('BANK: $bankName');
+      print('ACCOUNT: $accNumber');
+      print('IFSC: $ifsc');
+      print('UPI: $upi');
+      print('====================================');
+
+      // ✅ PASS EVERYTHING TO THE SERVICE
       final result = await DeliveryBoyService.saveDeliveryBoy(
         phoneNumber: phone,
-        fullName: panData['fullName'] ?? '',
+        fullName: finalNameToPass,
         vehicleType: vehicle,
         city: city,
         storeId: storeData['id'] ?? 1,
@@ -903,7 +1053,28 @@ class _PaymentScreenState extends State<PaymentScreen> {
         documentFrontPath: docFront,
         documentBackPath: docBack,
         faceImagePath: faceImage,
+        username: username,
+        email: email,
+        address: address,
+        state: state,
+        pincode: pincode,
+        vehicleNumber: vehicleNumber,
+        vehicleModel: vehicleModel,
+        licenseNumber: licenseNum,
+        licenseExpiry: licenseExpiry,
+        aadharNumber: aadharNum,
+        bankName: bankName,
+        accountNumber: accNumber,
+        ifscCode: ifsc,
+        upiId: upi,
+        altMobile: altMobile,
+        password: password,
+        profilePhotoPath: profilePhoto,
+        idProofPath: idProof,
+        drivingLicensePath: drivingLicense,
       );
+
+      print('DELIVERY BOY API RESPONSE: $result');
 
       if (!result['success']) {
         _showError(result['error'] ?? _translate('registration_failed', 'Registration failed'));
@@ -912,13 +1083,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
       }
 
       final deliveryBoyId = result['id'] ?? 0;
+      print('CREATED DELIVERY BOY ID: $deliveryBoyId');
+
       if (deliveryBoyId == 0) {
         _showError(_translate('failed_to_get_id', 'Failed to get delivery boy ID'));
         setState(() => _isProcessing = false);
         return;
       }
 
-      await DeliveryBoyService.savePaymentTransaction(
+      final paymentTxResponse = await DeliveryBoyService.savePaymentTransaction(
         deliveryBoyId: deliveryBoyId,
         razorpayPaymentId: 'pending_${DateTime.now().millisecondsSinceEpoch}',
         transactionId: 'pending_${DateTime.now().millisecondsSinceEpoch}',
@@ -926,6 +1099,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
         method: 'razorpay',
         status: 'pending',
       );
+
+      print('PAYMENT TRANSACTION RESPONSE: $paymentTxResponse');
 
       final amount = _getAmount();
       if (amount <= 0) {
@@ -941,7 +1116,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         'description': _selectedPlan == 0 ? _translate('full_payment', 'Full Payment') : _translate('installment', 'Installment'),
         'prefill': {
           'contact': phone,
-          'email': 'delivery@tryeat.com',
+          'email': email != null && email.isNotEmpty ? email : 'delivery@tryeat.com',
         },
         'theme': {'color': '#118C4F'},
       };
@@ -952,7 +1127,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _showError('${_translate('error', 'Error')}: ${e.toString()}');
     }
   }
-
   double _getAmount() {
     if (_planData == null) return 0;
     return _selectedPlan == 0
@@ -962,16 +1136,38 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Future<void> _clearRegistrationData() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('reg_screen');
-    await prefs.remove('reg_phone');
-    await prefs.remove('reg_vehicle');
-    await prefs.remove('reg_city');
-    await prefs.remove('reg_storeData');
-    await prefs.remove('pan_data');
-    await prefs.remove('pan_image_path');
-    await prefs.remove('document_front_path');
-    await prefs.remove('document_back_path');
-    await prefs.remove('face_image_path');
+
+    // We put all keys in a list so it's clean and easy to read
+    final keysToRemove = [
+      // State & Flow
+      'reg_screen', 'reg_phone', 'reg_vehicle', 'reg_city', 'reg_storeData',
+
+      // Personal & Login Data
+      'reg_full_name', 'reg_username', 'reg_email', 'reg_alt_mobile',
+      'reg_joined_date', 'reg_password',
+
+      // Address Data
+      'reg_address', 'reg_pincode', 'reg_city_name', 'reg_state',
+
+      // Vehicle Data
+      'reg_vehicle_number', 'reg_vehicle_model',
+
+      // Document & Bank Data
+      'reg_license_num', 'reg_license_expiry', 'reg_aadhaar',
+      'reg_bank_name', 'reg_acc_number', 'reg_ifsc', 'reg_upi',
+
+      // All Image Paths
+      'profile_photo_path', 'id_proof_path', 'driving_license_path',
+      'document_front_path', 'document_back_path', 'face_image_path',
+
+      // Ensure any old PAN defaults are purged if they existed before
+      'pan_data', 'pan_image_path'
+    ];
+
+    // Loop through and safely remove every key
+    for (String key in keysToRemove) {
+      await prefs.remove(key);
+    }
   }
 
   void _showError(String msg) {
@@ -981,7 +1177,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
       );
     }
   }
-
   // ==========================================
   // UPDATED UI METHODS
   // ==========================================

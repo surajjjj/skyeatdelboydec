@@ -73,14 +73,13 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
     });
 
     try {
-      // List of ALL texts to translate
       final textsToTranslate = [
-        // Language selection screen (0-2)
+        // ==================== LANGUAGE SELECTION (0-2) ====================
         'Select language',
         'Select one from below',
         'Proceed',
 
-        // Login screen (3-16)
+        // ==================== LOGIN SCREEN (3-16) ====================
         'Start delivering orders\nwith TryEat',
         'Enter mobile number',
         'Continue',
@@ -96,7 +95,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'TryEat',
         'Delivery Partner',
 
-        // OTP Screen (17-25)
+        // ==================== OTP SCREEN (17-25) ====================
         'Enter OTP',
         'OTP sent to',
         "Didn't get the OTP? Resend SMS",
@@ -107,7 +106,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Invalid OTP. Please try again.',
         'in',
 
-        // Vehicle Selection (26-31)
+        // ==================== VEHICLE SELECTION (26-31) ====================
         'Select vehicle',
         'Motorcycle',
         'Bicycle',
@@ -115,7 +114,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         "I don't have a vehicle",
         "No vehicle? We'll help!",
 
-        // City Selection (32-40)
+        // ==================== CITY SELECTION (32-40) ====================
         'Select city',
         'Search your work city',
         'CURRENT LOCATION',
@@ -126,14 +125,14 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'No cities found',
         'Retry',
 
-        // Store Selection (41-45)
+        // ==================== STORE SELECTION (41-45) ====================
         'Select store',
         'Search stores in your city',
         'How to Select\nStore?',
         'NEARBY STORES IN',
         'Recommended',
 
-        // Submit Aadhaar (46-70)
+        // ==================== SUBMIT AADHAAR (46-68) ====================
         'Submit Aadhaar',
         'How to Verify\nAadhaar Card?',
         'BENEFITS OF AADHAAR',
@@ -145,7 +144,6 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Skip Aadhaar verification',
         'Aadhaar not verified, please\ntry again',
         'Okay',
-        'Skip Aadhaar verification',
         'You will no longer get extra benefits',
         'Are you sure you want to skip?',
         'Verify Aadhaar',
@@ -159,12 +157,12 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Yes, call support',
         'Want to call Tryeat support?',
 
-        // Common (71-73)
+        // ==================== COMMON (69-71) ====================
         'Next',
         'Help',
         'Submit',
 
-        // Aadhaar Verification (74-88)
+        // ==================== AADHAAR VERIFICATION (72-86) ====================
         'Aadhaar verification',
         'Enter Aadhaar details for verification',
         'Aadhaar number',
@@ -181,15 +179,15 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         ' for offline verification purposes and agree to the\n\n',
         '"terms and conditions"',
 
-        // Submit OTP (89)
+        // ==================== SUBMIT OTP (87) ====================
         'Submit OTP',
 
-        // PAN Scanner (90-92)
+        // ==================== PAN SCANNER (88-90) ====================
         'Scan PAN Card',
         'Place PAN on a flat surface. Hold camera still and capture picture',
         'Back',
 
-        // PAN Loading Screen (93-100)
+        // ==================== PAN LOADING (91-98) ====================
         'Processing',
         'Extracting PAN details...',
         'Please wait while we process your image',
@@ -199,19 +197,19 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Validating information',
         'Cancel',
 
-        // PAN Verify Details (101-104)
+        // ==================== PAN VERIFY (99-102) ====================
         'PAN Details',
         'PAN Number',
         'Name',
         'Date of Birth',
 
-        // Additional texts (105-108)
+        // ==================== ADDITIONAL (103-106) ====================
         'Verify & Continue',
         'Invalid PAN format',
         'Please enter a valid PAN number',
         'Full Name',
 
-        // PAN Preview (109-114)
+        // ==================== PAN PREVIEW (107-112) ====================
         'Verify PAN details',
         'Is your document easy to read?',
         'Please make sure the text is clear and your entire document is visible',
@@ -219,7 +217,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'PAN details saved successfully!',
         'Error saving PAN details: ',
 
-        // PAN Verify Details Screen (115-130)
+        // ==================== PAN VERIFY DETAILS (113-120) ====================
         'Skip PAN verification?',
         'Submit PAN document to continue onboarding',
         'Save',
@@ -229,7 +227,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         "Father's Name",
         'Gender',
 
-        // Personal Details (131-145)
+        // ==================== PERSONAL DETAILS (121-135) ====================
         'Personal details',
         'Aadhaar verification skipped',
         'PAN Details Skipped',
@@ -246,7 +244,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Document photo',
         'Front side',
 
-        // Submit Address Documents (146-158)
+        // ==================== ADDRESS DOCUMENTS (136-149) ====================
         'Back side',
         'Take selfie',
         'Complete face should be visible and inside frame',
@@ -262,7 +260,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Unable to load store details',
         'Please try again later',
 
-        // Face Detection (159-167)
+        // ==================== FACE DETECTION (150-158) ====================
         'Detecting face...',
         'Face not detected',
         'Only one face allowed',
@@ -273,17 +271,17 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Open your eyes',
         'Face Detected, Please Wait...',
 
-        // Selfie Success (168-170)
+        // ==================== SELFIE SUCCESS (159-160) ====================
         'Selfie Verified Successfully',
         'Your identity has been authenticated\nand uploaded securely.',
 
-        // Selfie Camera Screen (171-174)
+        // ==================== SELFIE CAMERA (161-164) ====================
         'Take selfie',
         'Photo submitted',
         'Retake',
         'Selfie submitted successfully',
 
-        // Payment Screen (175-195)
+        // ==================== PAYMENT (165-185) ====================
         'Make payment',
         'Pay full amount',
         'off',
@@ -306,13 +304,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'failed_to_load_plans',
         'error',
 
-        // ==================== MISSING KEYS FOR SELFIE SUCCESS ====================
-        'Photo submitted',
-        'Selfie submitted successfully',
-        'Photo submitted',
-        'Selfie submitted successfully',
-
-        // ==================== MORE OPTIONS SHEET (196-202) ====================
+        // ==================== MORE OPTIONS (186-192) ====================
         'More options',
         'Logout',
         'Your progress will be saved',
@@ -320,9 +312,82 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'Cancel',
         'Logging out...',
         'logout_failed',
+
+        // ==================== REGISTRATION FORM SECTION TITLES (193-200) ====================
+        'Registration Details',
+        'Personal Information',
+        'Login Credentials',
+        'Address Information',
+        'Vehicle Information',
+        'Documents',
+        'Bank Details',
+        'Upload Documents',
+
+        // ==================== REGISTRATION FORM FIELD LABELS (201-222) ====================
+        'Full Name',
+        'Username',
+        'Email',
+        'Mobile Number',
+        'Alternate Number',
+        'Joined Date',
+        'Password',
+        'Confirm Password',
+        'Address',
+        'Pincode',
+        'City/District',
+        'State',
+        'Vehicle Type',
+        'Vehicle Number',
+        'Vehicle Model',
+        'License Number',
+        'License Expiry',
+        'Aadhar Number',
+        'Bank Name',
+        'Account Number',
+        'IFSC Code',
+        'UPI ID',
+
+        // ==================== REGISTRATION FORM FIELD HINTS (223-242) ====================
+        'Enter full name',
+        'Enter username',
+        'Enter email address',
+        'Enter mobile number',
+        'Enter alternate number',
+        'DD-MM-YYYY',
+        'Enter password',
+        'Confirm password',
+        'Enter full address',
+        'Enter 6-digit pincode',
+        'City',
+        'State',
+        'e.g., MH-12-AB-1234',
+        'e.g., Honda Activa',
+        'Enter license number',
+        'Enter Aadhar number',
+        'Enter bank name',
+        'Enter account number',
+        'Enter IFSC code',
+        'e.g., name@upi',
+
+        // ==================== REGISTRATION FORM MESSAGES (243-258) ====================
+        'Required field',
+        'Passwords do not match',
+        'Profile Photo',
+        'ID Proof',
+        'Driving License',
+        'Click to upload photo\nJPG, PNG (Max 2MB)',
+        'Click to upload ID proof\nJPG, PNG, PDF (Max 2MB)',
+        'Click to upload license\nJPG, PNG, PDF (Max 2MB)',
+        'Select Image Source',
+        'Camera',
+        'Gallery',
+        'Uploaded successfully!',
+        'Upload failed on server.',
+        'Server error',
+        'Failed to process image',
+        'Unable to fetch city/state. Please check pincode.',
+        'Network error while fetching pincode data.',
       ];
-
-
 
       final translations = await Future.wait(
           textsToTranslate.map((text) => translator.translate(text, to: targetLang)).toList()
@@ -330,14 +395,13 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 
       print('✅ Translations received: ${translations.length}');
 
-      // Build the translations map with all keys
       final Map<String, String> translatedMap = {
-        // Language selection (0-2)
+        // ==================== LANGUAGE SELECTION (0-2) ====================
         'select_language': translations[0].text,
         'select_one': translations[1].text,
         'proceed': translations[2].text,
 
-        // Login (3-16)
+        // ==================== LOGIN (3-16) ====================
         'start_delivering': translations[3].text,
         'enter_mobile': translations[4].text,
         'continue': translations[5].text,
@@ -353,7 +417,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'tryeat': translations[15].text,
         'delivery_partner': translations[16].text,
 
-        // OTP (17-25)
+        // ==================== OTP (17-25) ====================
         'enter_otp': translations[17].text,
         'otp_sent_to': translations[18].text,
         'didnt_get_otp': translations[19].text,
@@ -364,7 +428,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'invalid_otp': translations[24].text,
         'in': translations[25].text,
 
-        // Vehicle (26-31)
+        // ==================== VEHICLE (26-31) ====================
         'select_vehicle': translations[26].text,
         'motorcycle': translations[27].text,
         'bicycle': translations[28].text,
@@ -372,7 +436,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'no_vehicle': translations[30].text,
         'no_vehicle_subtitle': translations[31].text,
 
-        // City (32-40)
+        // ==================== CITY (32-40) ====================
         'select_city': translations[32].text,
         'search_city': translations[33].text,
         'current_location': translations[34].text,
@@ -383,14 +447,14 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'no_cities_found': translations[39].text,
         'retry': translations[40].text,
 
-        // Store (41-45)
+        // ==================== STORE (41-45) ====================
         'select_store': translations[41].text,
         'search_store': translations[42].text,
         'how_to_select_store': translations[43].text,
         'nearby_stores': translations[44].text,
         'recommended': translations[45].text,
 
-        // Aadhaar (46-69)
+        // ==================== AADHAAR (46-68) ====================
         'submit_aadhaar': translations[46].text,
         'how_to_verify_aadhaar': translations[47].text,
         'benefits_of_aadhaar': translations[48].text,
@@ -402,174 +466,249 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         'skip_aadhaar_verification': translations[54].text,
         'aadhaar_not_verified': translations[55].text,
         'okay': translations[56].text,
-        'skip_aadhaar': translations[57].text,
-        'no_extra_benefits': translations[58].text,
-        'are_you_sure': translations[59].text,
-        'verify_aadhaar': translations[60].text,
-        'skip': translations[61].text,
-        'store_contact_info': translations[62].text,
-        'store_manager': translations[63].text,
-        'store_support_desk': translations[64].text,
-        'go_to_store': translations[65].text,
-        'need_help': translations[66].text,
-        'no_dont_call': translations[67].text,
-        'yes_call_support': translations[68].text,
-        'want_to_call_support': translations[69].text,
+        'no_extra_benefits': translations[57].text,
+        'are_you_sure': translations[58].text,
+        'verify_aadhaar': translations[59].text,
+        'skip': translations[60].text,
+        'store_contact_info': translations[61].text,
+        'store_manager': translations[62].text,
+        'store_support_desk': translations[63].text,
+        'go_to_store': translations[64].text,
+        'need_help': translations[65].text,
+        'no_dont_call': translations[66].text,
+        'yes_call_support': translations[67].text,
+        'want_to_call_support': translations[68].text,
 
-        // Common (70-72)
-        'next': translations[70].text,
-        'help': translations[71].text,
-        'submit_common': translations[72].text,
+        // ==================== COMMON (69-71) ====================
+        'next': translations[69].text,
+        'help': translations[70].text,
+        'submit_common': translations[71].text,
 
-        // Aadhaar Verification (73-87)
-        'aadhaar_verification': translations[73].text,
-        'enter_aadhaar_details': translations[74].text,
-        'aadhaar_number': translations[75].text,
-        'enter_aadhaar_hint': translations[76].text,
-        'aadhaar_linked_mobile': translations[77].text,
-        'send_otp': translations[78].text,
-        'otp': translations[79].text,
-        'enter_otp_hint': translations[80].text,
-        'otp_sent_to_aadhaar': translations[81].text,
-        'complete_verification': translations[82].text,
-        'seconds': translations[83].text,
-        'disclaimer1': translations[84].text,
-        'surepass': translations[85].text,
-        'disclaimer2': translations[86].text,
-        'terms_conditions_link': translations[87].text,
+        // ==================== AADHAAR VERIFICATION (72-86) ====================
+        'aadhaar_verification': translations[72].text,
+        'enter_aadhaar_details': translations[73].text,
+        'aadhaar_number': translations[74].text,
+        'enter_aadhaar_hint': translations[75].text,
+        'aadhaar_linked_mobile': translations[76].text,
+        'send_otp': translations[77].text,
+        'otp': translations[78].text,
+        'enter_otp_hint': translations[79].text,
+        'otp_sent_to_aadhaar': translations[80].text,
+        'complete_verification': translations[81].text,
+        'seconds': translations[82].text,
+        'disclaimer1': translations[83].text,
+        'surepass': translations[84].text,
+        'disclaimer2': translations[85].text,
+        'terms_conditions_link': translations[86].text,
 
-        // Submit OTP (88)
-        'submit_otp': translations[88].text,
+        // ==================== SUBMIT OTP (87) ====================
+        'submit_otp': translations[87].text,
 
-        // PAN Scanner (89-91)
-        'scan_pan': translations[89].text,
-        'place_pan_instruction': translations[90].text,
-        'back': translations[91].text,
+        // ==================== PAN SCANNER (88-90) ====================
+        'scan_pan': translations[88].text,
+        'place_pan_instruction': translations[89].text,
+        'back': translations[90].text,
 
-        // PAN Loading (92-99)
-        'processing': translations[92].text,
-        'extracting_pan': translations[93].text,
-        'please_wait_processing': translations[94].text,
-        'checking_quality': translations[95].text,
-        'detecting_pan': translations[96].text,
-        'extracting_text': translations[97].text,
-        'validating_info': translations[98].text,
-        'cancel': translations[99].text,
+        // ==================== PAN LOADING (91-98) ====================
+        'processing': translations[91].text,
+        'extracting_pan': translations[92].text,
+        'please_wait_processing': translations[93].text,
+        'checking_quality': translations[94].text,
+        'detecting_pan': translations[95].text,
+        'extracting_text': translations[96].text,
+        'validating_info': translations[97].text,
+        'cancel': translations[98].text,
 
-        // PAN Verify (100-103)
-        'pan_details': translations[100].text,
-        'pan_number': translations[101].text,
-        'name': translations[102].text,
-        'date_of_birth': translations[103].text,
+        // ==================== PAN VERIFY (99-102) ====================
+        'pan_details': translations[99].text,
+        'pan_number': translations[100].text,
+        'name': translations[101].text,
+        'date_of_birth': translations[102].text,
 
-        // Additional (104-107)
-        'verify_continue': translations[104].text,
-        'invalid_pan': translations[105].text,
-        'enter_valid_pan': translations[106].text,
-        'full_name': translations[107].text,
+        // ==================== ADDITIONAL (103-106) ====================
+        'verify_continue': translations[103].text,
+        'invalid_pan': translations[104].text,
+        'enter_valid_pan': translations[105].text,
+        'full_name': translations[106].text,
 
-        // PAN Preview (108-113)
-        'verify_pan_details': translations[108].text,
-        'is_your_document_easy': translations[109].text,
-        'make_sure_text': translations[110].text,
-        'retake': translations[111].text,
-        'saved_success': translations[112].text,
-        'saving_error': translations[113].text,
+        // ==================== PAN PREVIEW (107-112) ====================
+        'verify_pan_details': translations[107].text,
+        'is_your_document_easy': translations[108].text,
+        'make_sure_text': translations[109].text,
+        'retake': translations[110].text,
+        'saved_success': translations[111].text,
+        'saving_error': translations[112].text,
 
-        // PAN Verify Details (114-121)
-        'skip_pan_verification': translations[114].text,
-        'submit_pan_to_continue': translations[115].text,
-        'save': translations[116].text,
-        'edit': translations[117].text,
-        'pan_card_verified': translations[118].text,
-        'please_verify': translations[119].text,
-        'fathers_name': translations[120].text,
-        'gender': translations[121].text,
+        // ==================== PAN VERIFY DETAILS (113-120) ====================
+        'skip_pan_verification': translations[113].text,
+        'submit_pan_to_continue': translations[114].text,
+        'save': translations[115].text,
+        'edit': translations[116].text,
+        'pan_card_verified': translations[117].text,
+        'please_verify': translations[118].text,
+        'fathers_name': translations[119].text,
+        'gender': translations[120].text,
 
-        // Personal Details (122-136)
-        'personal_details': translations[122].text,
-        'aadhaar_verification_skipped': translations[123].text,
-        'pan_details_skipped': translations[124].text,
-        'personal_details_submitted': translations[125].text,
-        'not_specified': translations[126].text,
-        'no_pan_submitted': translations[127].text,
-        'address': translations[128].text,
-        'submit_pan_details': translations[129].text,
-        'edit_details': translations[130].text,
-        'submit_address_documents': translations[131].text,
-        'submit_address_details': translations[132].text,
-        'photo_of_voter_id': translations[133].text,
-        'submit_doc_photo': translations[134].text,
-        'document_photo': translations[135].text,
-        'front_side': translations[136].text,
+        // ==================== PERSONAL DETAILS (121-135) ====================
+        'personal_details': translations[121].text,
+        'aadhaar_verification_skipped': translations[122].text,
+        'pan_details_skipped': translations[123].text,
+        'personal_details_submitted': translations[124].text,
+        'not_specified': translations[125].text,
+        'no_pan_submitted': translations[126].text,
+        'address': translations[127].text,
+        'submit_pan_details': translations[128].text,
+        'edit_details': translations[129].text,
+        'submit_address_documents': translations[130].text,
+        'submit_address_details': translations[131].text,
+        'photo_of_voter_id': translations[132].text,
+        'submit_doc_photo': translations[133].text,
+        'document_photo': translations[134].text,
+        'front_side': translations[135].text,
 
-        // Address Documents (137-150)
-        'back_side': translations[137].text,
-        'take_selfie': translations[138].text,
-        'complete_face_visible': translations[139].text,
-        'sit_straight': translations[140].text,
-        'no_mask': translations[141].text,
-        'select_option': translations[142].text,
-        'select_from_gallery': translations[143].text,
-        'take_photo': translations[144].text,
-        'invalid_document': translations[145].text,
-        'invalid_document_message': translations[146].text,
-        'verifying_document': translations[147].text,
-        'loading_store_info': translations[148].text,
-        'unable_to_load': translations[149].text,
-        'please_try_again': translations[150].text,
+        // ==================== ADDRESS DOCUMENTS (136-149) ====================
+        'back_side': translations[136].text,
+        'take_selfie': translations[137].text,
+        'complete_face_visible': translations[138].text,
+        'sit_straight': translations[139].text,
+        'no_mask': translations[140].text,
+        'select_option': translations[141].text,
+        'select_from_gallery': translations[142].text,
+        'take_photo': translations[143].text,
+        'invalid_document': translations[144].text,
+        'invalid_document_message': translations[145].text,
+        'verifying_document': translations[146].text,
+        'loading_store_info': translations[147].text,
+        'unable_to_load': translations[148].text,
+        'please_try_again': translations[149].text,
 
-        // Face Detection (151-159)
-        'detecting_face': translations[151].text,
-        'face_not_detected': translations[152].text,
-        'only_one_face': translations[153].text,
-        'move_closer': translations[154].text,
-        'move_away': translations[155].text,
-        'center_face': translations[156].text,
-        'look_straight': translations[157].text,
-        'open_eyes': translations[158].text,
-        'face_detected_wait': translations[159].text,
+        // ==================== FACE DETECTION (150-158) ====================
+        'detecting_face': translations[150].text,
+        'face_not_detected': translations[151].text,
+        'only_one_face': translations[152].text,
+        'move_closer': translations[153].text,
+        'move_away': translations[154].text,
+        'center_face': translations[155].text,
+        'look_straight': translations[156].text,
+        'open_eyes': translations[157].text,
+        'face_detected_wait': translations[158].text,
 
-        // Selfie Success (160-161)
-        'selfie_verified_successfully': translations[160].text,
-        'identity_authenticated': translations[161].text,
+        // ==================== SELFIE SUCCESS (159-160) ====================
+        'selfie_verified_successfully': translations[159].text,
+        'identity_authenticated': translations[160].text,
 
-        // Selfie Camera (162-165)
-        'take_selfie': translations[162].text,
-        'photo_submitted': translations[163].text,
-        'retake': translations[164].text,
-        'selfie_submitted_successfully': translations[165].text,
+        // ==================== SELFIE CAMERA (161-164) ====================
+        'take_selfie': translations[161].text,
+        'photo_submitted': translations[162].text,
+        'retake': translations[163].text,
+        'selfie_submitted_successfully': translations[164].text,
 
-        // Payment (166-186)
-        'make_payment': translations[166].text,
-        'pay_full_amount': translations[167].text,
-        'off': translations[168].text,
-        'popular': translations[169].text,
-        'pay_now': translations[170].text,
-        'select_your_plan': translations[171].text,
-        'payment_init_failed': translations[172].text,
-        'delivery_boy_id_not_found': translations[173].text,
-        'payment_cancelled': translations[174].text,
-        'payment_failed': translations[175].text,
-        'external_wallet_selected': translations[176].text,
-        'plan_not_loaded': translations[177].text,
-        'phone_required': translations[178].text,
-        'store_selection_required': translations[179].text,
-        'registration_failed': translations[180].text,
-        'failed_to_get_id': translations[181].text,
-        'invalid_amount': translations[182].text,
-        'full_payment': translations[183].text,
-        'installment': translations[184].text,
-        'failed_to_load_plans': translations[185].text,
-        'error': translations[186].text,
+        // ==================== PAYMENT (165-185) ====================
+        'make_payment': translations[165].text,
+        'pay_full_amount': translations[166].text,
+        'off': translations[167].text,
+        'popular': translations[168].text,
+        'pay_now': translations[169].text,
+        'select_your_plan': translations[170].text,
+        'payment_init_failed': translations[171].text,
+        'delivery_boy_id_not_found': translations[172].text,
+        'payment_cancelled': translations[173].text,
+        'payment_failed': translations[174].text,
+        'external_wallet_selected': translations[175].text,
+        'plan_not_loaded': translations[176].text,
+        'phone_required': translations[177].text,
+        'store_selection_required': translations[178].text,
+        'registration_failed': translations[179].text,
+        'failed_to_get_id': translations[180].text,
+        'invalid_amount': translations[181].text,
+        'full_payment': translations[182].text,
+        'installment': translations[183].text,
+        'failed_to_load_plans': translations[184].text,
+        'error': translations[185].text,
 
-        'more_options': translations[187].text,
-        'logout': translations[188].text,
-        'progress_saved': translations[189].text,
-        'logout_confirmation': translations[190].text,
-        // 'cancel': translations[191].text,
+        // ==================== MORE OPTIONS (186-192) ====================
+        'more_options': translations[186].text,
+        'logout': translations[187].text,
+        'progress_saved': translations[188].text,
+        'logout_confirmation': translations[189].text,
+        'cancel': translations[190].text,
         'logging_out': translations[191].text,
         'logout_failed': translations[192].text,
+
+        // ==================== REGISTRATION FORM SECTION TITLES (193-200) ====================
+        'registration_form': translations[193].text,
+        'personal_information': translations[194].text,
+        'login_credentials': translations[195].text,
+        'address_information': translations[196].text,
+        'vehicle_information': translations[197].text,
+        'documents': translations[198].text,
+        'bank_details': translations[199].text,
+        'upload_documents': translations[200].text,
+
+        // ==================== REGISTRATION FORM FIELD LABELS (201-222) ====================
+        'full_name': translations[201].text,
+        'username': translations[202].text,
+        'email': translations[203].text,
+        'mobile_number': translations[204].text,
+        'alternate_number': translations[205].text,
+        'joined_date': translations[206].text,
+        'password': translations[207].text,
+        'confirm_password': translations[208].text,
+        'address': translations[209].text,
+        'pincode': translations[210].text,
+        'city': translations[211].text,
+        'state': translations[212].text,
+        'vehicle_type': translations[213].text,
+        'vehicle_number': translations[214].text,
+        'vehicle_model': translations[215].text,
+        'license_number': translations[216].text,
+        'license_expiry': translations[217].text,
+        'aadhaar_number': translations[218].text,
+        'bank_name': translations[219].text,
+        'account_number': translations[220].text,
+        'ifsc_code': translations[221].text,
+        'upi_id': translations[222].text,
+
+        // ==================== REGISTRATION FORM FIELD HINTS (223-242) ====================
+        'enter_full_name': translations[223].text,
+        'enter_username': translations[224].text,
+        'enter_email': translations[225].text,
+        'enter_mobile_number': translations[226].text,
+        'enter_alternate_number': translations[227].text,
+        'date_format': translations[228].text,
+        'enter_password': translations[229].text,
+        'confirm_password_hint': translations[230].text,
+        'enter_full_address': translations[231].text,
+        'enter_pincode': translations[232].text,
+        'city_hint': translations[233].text,
+        'state_hint': translations[234].text,
+        'vehicle_number_hint': translations[235].text,
+        'vehicle_model_hint': translations[236].text,
+        'enter_license_number': translations[237].text,
+        'enter_aadhaar_number': translations[238].text,
+        'enter_bank_name': translations[239].text,
+        'enter_account_number': translations[240].text,
+        'enter_ifsc_code': translations[241].text,
+        'enter_upi_id': translations[242].text,
+
+        // ==================== REGISTRATION FORM MESSAGES (243-258) ====================
+        'required_field': translations[243].text,
+        'password_mismatch': translations[244].text,
+        'profile_photo': translations[245].text,
+        'id_proof': translations[246].text,
+        'driving_license': translations[247].text,
+        'upload_photo_hint': translations[248].text,
+        'upload_id_hint': translations[249].text,
+        'upload_license_hint': translations[250].text,
+        'select_image_source': translations[251].text,
+        'camera': translations[252].text,
+        'gallery': translations[253].text,
+        'upload_success': translations[254].text,
+        'upload_failed': translations[255].text,
+        'server_error': translations[256].text,
+        'upload_failed_process': translations[257].text,
+        'pincode_error': translations[258].text,
+        'network_error_fetch': translations[259].text,
       };
 
       setState(() {
@@ -582,9 +721,8 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
       await prefs.setString(PrefKeys.selectedLanguage, targetLang);
 
       print('✅ Saved ${translatedMap.keys.length} translations');
-      print('📝 photo_submitted: ${translatedMap['photo_submitted']}');
-      print('📝 selfie_submitted_successfully: ${translatedMap['selfie_submitted_successfully']}');
-      print('📝 selfie_verified_successfully: ${translatedMap['selfie_verified_successfully']}');
+      print('📝 full_name: ${translatedMap['full_name']}');
+      print('📝 next: ${translatedMap['next']}');
 
     } catch (e) {
       print('❌ Translation error: $e');

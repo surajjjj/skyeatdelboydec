@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.tryeatdel.tryeatdelivery">
 
 
 
@@ -51,7 +52,7 @@
         </intent>
     </queries>
     <application
-        android:label="tryeatdelivery"
+        android:label="Tryeatdelivery"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

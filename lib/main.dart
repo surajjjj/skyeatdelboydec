@@ -117,6 +117,12 @@ class _SplashScreenState extends State<SplashScreen> {
         case 'vehicle':
           targetScreen = VehicleSelectionScreen(phoneNumber: regPhone);
           break;
+        case 'DeliveryBoyRegistrationFormScreen':
+          targetScreen = DeliveryBoyRegistrationFormScreen(
+            phoneNumber: regPhone,
+            vehicle: prefs.getString(PrefKeys.regVehicle) ?? '', // FIXED: Use stored vehicle
+          );
+          break;
         case 'city':
           targetScreen = CitySelectionScreen(
               phoneNumber: regPhone,
