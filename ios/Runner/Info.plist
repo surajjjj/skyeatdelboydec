@@ -24,8 +24,20 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Camera access is required to capture delivery proof photos and verify rider identity.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Background location access allows live order tracking while you are on an active delivery.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used to navigate to pickup and delivery addresses.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone is used to search orders or addresses by voice.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech recognition converts your voice into text search.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -47,15 +59,6 @@
 			</array>
 		</dict>
 	</dict>
-	<key>NSLocationWhenInUseUsageDescription</key>
-    <string>Your location is used to find the nearest store and deliver your order.</string>
-
-    <key>NSMicrophoneUsageDescription</key>
-    <string>The microphone is used to search products by voice.</string>
-
-    <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Speech recognition converts your voice into a product search.</string>
-
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
