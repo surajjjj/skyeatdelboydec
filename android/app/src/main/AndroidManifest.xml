@@ -93,7 +93,7 @@
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="YOUR_GOOGLE_MAPS_API_KEY" />
+            android:value="AIzaSyDjgYn85dgJjfTxx6p2-hWj7rvaDMriars" />
 
         <meta-data
             android:name="flutterEmbedding"

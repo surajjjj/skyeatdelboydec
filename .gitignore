@@ -43,3 +43,19 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android signing keys
+*.jks
+
+# iOS signing keys and provisioning profiles
+*.p8
+*.p12
+*.mobileprovision
+
+# Android signing configuration
+key.properties
+
+# Environment secrets
+.env
+
+
