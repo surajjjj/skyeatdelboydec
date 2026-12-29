@@ -51,7 +51,7 @@
     <string>Your location is used to find the nearest store and deliver your order.</string>
 
     <key>NSMicrophoneUsageDescription</key>
-    <string>The microphone is used to search products by voice.</string>
+    <string>The microphone is used to search for products by voice.</string>
 
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Speech recognition converts your voice into a product search.</string>
